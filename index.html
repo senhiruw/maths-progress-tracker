@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Academic Progress Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; background-color: #000000; }
+        input[type="number"], input[type="text"] { font-size: 16px; }
+        @media (min-width: 768px) { input[type="number"], input[type="text"] { font-size: 14px; } }
+        input[type="number"]::-webkit-inner-spin-button, 
+        input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+        .table-scroll::-webkit-scrollbar { height: 8px; width: 8px; }
+        .table-scroll::-webkit-scrollbar-track { background: #000000; }
+        .table-scroll::-webkit-scrollbar-thumb { background: var(--sb-thumb, #27272a); border-radius: 4px; }
+    </style>
+</head>
+<body id="app-body" class="bg-black min-h-screen pb-12 transition-colors duration-300">
+
+    <!-- Universal Responsive Header -->
+    <header id="app-header" class="bg-black/90 backdrop-blur sticky top-0 z-50 border-b transition-colors duration-300">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 sm:py-4 flex flex-col md:flex-row justify-between items-center gap-3">
+            <div class="flex items-center justify-between w-full md:w-auto">
+                <div class="flex items-center gap-3">
+                    <div id="logo-box" class="h-9 w-9 sm:h-10 sm:w-10 rounded-xl flex items-center justify-center font-bold text-base sm:text-lg shadow-lg">4M</div>
+                    <div>
+                        <h1 id="header-title" class="text-sm sm:text-base font-bold tracking-tight">Academic Progress Tracker</h1>
+                        <p id="header-subtitle" class="text-[10px] sm:text-xs">A/L Progress Dashboard</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3 w-full md:w-auto justify-between md:justify-end">
+                
+                <!-- Theme Selector Dropdown -->
+                <div class="flex items-center gap-1.5 p-1 rounded-xl border bg-black transition-colors duration-300" id="theme-selector-wrapper">
+                    <select id="theme-select" onchange="changeTheme(this.value)" class="bg-transparent text-xs font-semibold px-2 py-1.5 focus:outline-none cursor-pointer">
+                        <option value="blue" class="bg-black text-blue-400">Blue</option>
+                        <option value="green" class="bg-black text-emerald-400">Green</option>
+                        <option value="orange" class="bg-black text-orange-400">Orange</option>
+                        <option value="pink" class="bg-black text-pink-400">Pink</option>
+                        <option value="purple" class="bg-black text-purple-400">Purple</option>
+                        <option value="white" class="bg-black text-white">White</option>
+                        <option value="yellow" class="bg-black text-yellow-400">Yellow</option>
+                    </select>
+                </div>
+
+                <!-- Subject Switcher Tabs -->
+                <div id="subject-tabs-wrapper" class="flex p-1 rounded-xl border text-xs font-medium overflow-x-auto gap-1 no-scrollbar transition-colors duration-300 bg-black">
+                    <button onclick="switchTab('overview')" id="btn-overview" class="px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg transition-all shrink-0 shadow-sm font-semibold">Overview</button>
+                    <button onclick="switchTab('pure')" id="btn-pure" class="px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg transition-all shrink-0">Pure Math</button>
+                    <button onclick="switchTab('applied')" id="btn-applied" class="px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg transition-all shrink-0">Applied Math</button>
+                    <button onclick="switchTab('chemistry')" id="btn-chemistry" class="px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg transition-all shrink-0">Chemistry</button>
+                    <button onclick="switchTab('physics')" id="btn-physics" class="px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg transition-all shrink-0">Physics</button>
+                </div>
+
+                <!-- Backup & Master Reset Actions -->
+                <div id="backup-actions-wrapper" class="flex items-center gap-1.5 p-1 rounded-xl border bg-black transition-colors duration-300">
+                    <button onclick="exportBackup()" id="btn-export" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors border" title="Export Backup">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                        <span class="hidden sm:inline">Export</span>
+                    </button>
+                    <button onclick="document.getElementById('import-file').click()" id="btn-import" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors border" title="Import Backup">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                        <span class="hidden sm:inline">Import</span>
+                    </button>
+                    <button onclick="masterResetData()" id="btn-reset" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors text-rose-400 hover:text-rose-300 bg-rose-500/10 border border-rose-500/20" title="Reset All Data">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                        <span class="hidden sm:inline">Reset</span>
+                    </button>
+                    <input type="file" id="import-file" accept=".json" class="hidden" onchange="importBackup(event)">
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6 sm:space-y-8">
+        
+        <p id="sample-note" class="hidden text-xs sm:text-sm border border-dashed border-current rounded-xl px-4 py-3 opacity-80">
+            You are viewing <strong>sample data</strong> to show how the tracker works. Press <strong>Reset</strong> to clear it before entering your own marks.
+        </p>
+
+        <p id="load-sample" class="hidden text-xs sm:text-sm border border-dashed border-sky-700 rounded-xl px-4 py-3 text-sky-300">
+            Nothing is recorded yet. <button onclick="loadSampleData()" class="underline font-semibold">Show sample data</button>
+        </p>
+
+        <!-- OVERVIEW VIEW -->
+        <div id="view-overview" class="space-y-6">
+            <div id="overview-card" class="bg-black border p-5 sm:p-6 rounded-2xl relative overflow-hidden shadow-xl transition-colors duration-300">
+                <div id="overview-glow" class="absolute -right-4 -bottom-4 w-24 h-24 sm:w-32 sm:h-32 rounded-full blur-2xl"></div>
+                <p id="overview-status-text" class="text-xs font-semibold uppercase tracking-wider">Dashboard Status</p>
+                <h3 id="overview-title" class="text-lg sm:text-xl font-bold mt-1">A/L Progress Overview</h3>
+                <p id="overview-desc" class="text-xs sm:text-sm mt-1">Select any subject tab above or review performance analytics below.</p>
+            </div>
+
+            <!-- Charts Grid -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="chart-container-card bg-black border rounded-2xl p-4 sm:p-6 shadow-xl transition-colors duration-300">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="chart-title text-xs sm:text-sm font-bold flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full" id="dot-pure"></span> Pure Mathematics Growth
+                        </h3>
+                        <button onclick="switchTab('pure')" class="chart-link text-xs hover:underline">Manage Sheet &rarr;</button>
+                    </div>
+                    <div class="h-56 sm:h-64 w-full"><canvas id="chart-pure"></canvas></div>
+                </div>
+
+                <div class="chart-container-card bg-black border rounded-2xl p-4 sm:p-6 shadow-xl transition-colors duration-300">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="chart-title text-xs sm:text-sm font-bold flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full" id="dot-applied"></span> Applied Mathematics Growth
+                        </h3>
+                        <button onclick="switchTab('applied')" class="chart-link text-xs hover:underline">Manage Sheet &rarr;</button>
+                    </div>
+                    <div class="h-56 sm:h-64 w-full"><canvas id="chart-applied"></canvas></div>
+                </div>
+
+                <div class="chart-container-card bg-black border rounded-2xl p-4 sm:p-6 shadow-xl transition-colors duration-300">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="chart-title text-xs sm:text-sm font-bold flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full" id="dot-chemistry"></span> Chemistry Growth
+                        </h3>
+                        <button onclick="switchTab('chemistry')" class="chart-link text-xs hover:underline">Manage Sheet &rarr;</button>
+                    </div>
+                    <div class="h-56 sm:h-64 w-full"><canvas id="chart-chemistry"></canvas></div>
+                </div>
+
+                <div class="chart-container-card bg-black border rounded-2xl p-4 sm:p-6 shadow-xl transition-colors duration-300">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="chart-title text-xs sm:text-sm font-bold flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full" id="dot-physics"></span> Physics Growth
+                        </h3>
+                        <button onclick="switchTab('physics')" class="chart-link text-xs hover:underline">Manage Sheet &rarr;</button>
+                    </div>
+                    <div class="h-56 sm:h-64 w-full"><canvas id="chart-physics"></canvas></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SUBJECT DETAIL VIEW -->
+        <div id="view-subject" class="space-y-6 hidden">
+            <!-- Metrics Cards Grid -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
+                <div class="metric-card bg-black border p-4 sm:p-6 rounded-2xl shadow-lg transition-colors duration-300">
+                    <p class="metric-label text-xs font-semibold uppercase tracking-wider">Active Module</p>
+                    <h3 id="metric-subject" class="text-base sm:text-xl font-bold mt-1">Pure Mathematics</h3>
+                </div>
+                <div class="metric-card bg-black border p-4 sm:p-6 rounded-2xl shadow-lg flex flex-col justify-between transition-colors duration-300">
+                    <div>
+                        <p class="metric-label text-xs font-semibold uppercase tracking-wider">Average Paper Mark</p>
+                        <div class="flex items-baseline gap-2 mt-1">
+                            <h3 id="metric-avg-score" class="text-base sm:text-xl font-bold">0.0 / 100</h3>
+                        </div>
+                    </div>
+                </div>
+                <div class="metric-card bg-black border p-4 sm:p-6 rounded-2xl shadow-lg transition-colors duration-300">
+                    <p class="metric-label text-xs font-semibold uppercase tracking-wider">Papers Completed</p>
+                    <h3 id="metric-completed-papers" class="text-base sm:text-xl font-bold mt-1">0 / 20</h3>
+                </div>
+            </div>
+
+            <!-- Growth Line Chart -->
+            <div class="chart-container-card bg-black border rounded-2xl p-4 sm:p-6 shadow-xl transition-colors duration-300">
+                <div class="flex justify-between items-center mb-4 sm:mb-6">
+                    <h2 class="chart-title text-sm sm:text-base font-bold">Mark Growth Analysis</h2>
+                    <span class="metric-label text-xs">Out of 100</span>
+                </div>
+                <div class="h-64 sm:h-80 w-full">
+                    <canvas id="growthChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Dynamic Table Container with Sticky Column & Header -->
+            <div class="table-outer-card bg-black border rounded-2xl shadow-2xl overflow-hidden transition-colors duration-300">
+                <div class="table-header-box bg-black p-4 sm:p-6 border-b transition-colors duration-300">
+                    <h2 id="table-title" class="text-base sm:text-lg font-bold">Progress Sheet</h2>
+                    <p id="table-desc" class="text-xs mt-0.5">Swipe horizontally or scroll vertically to manage paper entries.</p>
+                </div>
+                <div class="w-full overflow-x-auto table-scroll max-h-[550px]">
+                    <div id="table-wrapper"></div>
+                </div>
+            </div>
+
+            <!-- Breakdown Charts Section -->
+            <div class="chart-container-card bg-black border rounded-2xl p-4 sm:p-6 shadow-xl space-y-4 transition-colors duration-300">
+                <h2 class="chart-title text-sm sm:text-base font-bold">Question-by-Question Trend Breakdown</h2>
+                <div id="breakdown-charts-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Dynamic breakdown charts -->
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Modal Popup for Notes -->
+    <div id="notes-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm hidden">
+        <div id="modal-container" class="bg-black border rounded-2xl p-5 sm:p-6 w-full max-w-md space-y-4 shadow-2xl transition-colors duration-300">
+            <div class="flex justify-between items-center">
+                <h3 id="modal-title" class="text-sm sm:text-base font-bold">Paper Notes</h3>
+                <button onclick="closeNotesModal()" class="text-xl font-bold px-2">&times;</button>
+            </div>
+            <textarea id="modal-textarea" rows="4" class="w-full border rounded-xl p-3 text-sm focus:outline-none bg-black"></textarea>
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="closeNotesModal()" id="modal-btn-cancel" class="px-3 sm:px-4 py-2 rounded-xl text-xs font-semibold border">Cancel</button>
+                <button onclick="saveModalNotes()" id="modal-btn-save" class="px-3 sm:px-4 py-2 font-semibold rounded-xl text-xs">Save Notes</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Logic Engine -->
+    <script>
+        const themes = {
+            blue: {
+                textColor: "text-sky-100", selectionBg: "selection:bg-sky-400 selection:text-black",
+                headerBorder: "border-sky-950", logoBg: "bg-gradient-to-br from-sky-400 to-cyan-500 text-black shadow-sky-400/20",
+                titleColor: "text-sky-300", subtitleColor: "text-sky-600", selectBg: "border-sky-950 text-sky-400",
+                tabsBg: "border-sky-950", tabActive: "bg-sky-400 text-black font-semibold", tabInactive: "text-sky-400 hover:text-sky-200",
+                backupBg: "border-sky-950", backupBtnBg: "bg-black hover:bg-zinc-900 text-sky-400 border-sky-950",
+                cardBg: "border-sky-950", glowBg: "bg-sky-400/10", labelColor: "text-sky-600",
+                tableThBg: "bg-black text-sky-400 border-sky-950", tableRowHover: "hover:bg-sky-950/20", tableCellBg: "bg-black",
+                inputBg: "bg-black border-sky-950 text-sky-100 focus:border-sky-400", autoInputBg: "bg-black border-sky-950 text-cyan-400",
+                modalBg: "border-sky-950", modalText: "text-sky-300", modalInputBg: "border-sky-950 text-sky-100 focus:border-sky-400",
+                modalCancelBg: "bg-black text-sky-300 border-sky-950", modalSaveBg: "bg-sky-400 text-black",
+                colors: { pure: "#38bdf8", applied: "#0ea5e9", chemistry: "#22d3ee", physics: "#06b6d4" },
+                gridColor: "rgba(8, 47, 73, 0.4)", tickColor: "#38bdf8", scrollThumb: "#082f49"
+            },
+            green: {
+                textColor: "text-emerald-100", selectionBg: "selection:bg-emerald-500 selection:text-black",
+                headerBorder: "border-emerald-950", logoBg: "bg-gradient-to-br from-emerald-500 to-green-600 text-black shadow-emerald-500/20",
+                titleColor: "text-emerald-400", subtitleColor: "text-emerald-600", selectBg: "border-emerald-950 text-emerald-400",
+                tabsBg: "border-emerald-950", tabActive: "bg-emerald-500 text-black font-semibold", tabInactive: "text-emerald-500 hover:text-emerald-300",
+                backupBg: "border-emerald-950", backupBtnBg: "bg-black hover:bg-zinc-900 text-emerald-400 border-emerald-950",
+                cardBg: "border-emerald-950", glowBg: "bg-emerald-500/10", labelColor: "text-emerald-600",
+                tableThBg: "bg-black text-emerald-400 border-emerald-950", tableRowHover: "hover:bg-emerald-950/20", tableCellBg: "bg-black",
+                inputBg: "bg-black border-emerald-950 text-emerald-100 focus:border-emerald-500", autoInputBg: "bg-black border-emerald-950 text-green-400",
+                modalBg: "border-emerald-950", modalText: "text-emerald-400", modalInputBg: "border-emerald-950 text-emerald-100 focus:border-emerald-500",
+                modalCancelBg: "bg-black text-emerald-400 border-emerald-950", modalSaveBg: "bg-emerald-500 text-black",
+                colors: { pure: "#10b981", applied: "#22c55e", chemistry: "#34d399", physics: "#4ade80" },
+                gridColor: "rgba(5, 46, 22, 0.4)", tickColor: "#059669", scrollThumb: "#052e16"
+            },
+            orange: {
+                textColor: "text-orange-100", selectionBg: "selection:bg-orange-600 selection:text-white",
+                headerBorder: "border-orange-950", logoBg: "bg-gradient-to-br from-orange-500 to-amber-600 text-black shadow-orange-500/20",
+                titleColor: "text-orange-400", subtitleColor: "text-orange-600", selectBg: "border-orange-950 text-orange-400",
+                tabsBg: "border-orange-950", tabActive: "bg-orange-500 text-black font-semibold", tabInactive: "text-orange-400 hover:text-orange-200",
+                backupBg: "border-orange-950", backupBtnBg: "bg-black hover:bg-zinc-900 text-orange-400 border-orange-950",
+                cardBg: "border-orange-950", glowBg: "bg-orange-500/10", labelColor: "text-orange-600",
+                tableThBg: "bg-black text-orange-400 border-orange-950", tableRowHover: "hover:bg-orange-950/20", tableCellBg: "bg-black",
+                inputBg: "bg-black border-orange-950 text-orange-100 focus:border-orange-500", autoInputBg: "bg-black border-orange-950 text-amber-400",
+                modalBg: "border-orange-950", modalText: "text-orange-400", modalInputBg: "border-orange-950 text-orange-100 focus:border-orange-500",
+                modalCancelBg: "bg-black text-orange-400 border-orange-950", modalSaveBg: "bg-orange-500 text-black",
+                colors: { pure: "#f97316", applied: "#ea580c", chemistry: "#fb923c", physics: "#fbbf24" },
+                gridColor: "rgba(67, 20, 7, 0.4)", tickColor: "#fb923c", scrollThumb: "#431407"
+            },
+            pink: {
+                textColor: "text-pink-100", selectionBg: "selection:bg-pink-600 selection:text-white",
+                headerBorder: "border-pink-950", logoBg: "bg-gradient-to-br from-pink-500 to-rose-600 text-black shadow-pink-500/20",
+                titleColor: "text-pink-400", subtitleColor: "text-pink-600", selectBg: "border-pink-950 text-pink-400",
+                tabsBg: "border-pink-950", tabActive: "bg-pink-500 text-black font-semibold", tabInactive: "text-pink-400 hover:text-pink-200",
+                backupBg: "border-pink-950", backupBtnBg: "bg-black hover:bg-zinc-900 text-pink-400 border-pink-950",
+                cardBg: "border-pink-950", glowBg: "bg-pink-500/10", labelColor: "text-pink-600",
+                tableThBg: "bg-black text-pink-400 border-pink-950", tableRowHover: "hover:bg-pink-950/20", tableCellBg: "bg-black",
+                inputBg: "bg-black border-pink-950 text-pink-100 focus:border-pink-500", autoInputBg: "bg-black border-pink-950 text-rose-400",
+                modalBg: "border-pink-950", modalText: "text-pink-400", modalInputBg: "border-pink-950 text-pink-100 focus:border-pink-500",
+                modalCancelBg: "bg-black text-pink-400 border-pink-950", modalSaveBg: "bg-pink-500 text-black",
+                colors: { pure: "#ec4899", applied: "#f43f5e", chemistry: "#f472b6", physics: "#fb7185" },
+                gridColor: "rgba(80, 7, 36, 0.4)", tickColor: "#f472b6", scrollThumb: "#500724"
+            },
+            purple: {
+                textColor: "text-purple-100", selectionBg: "selection:bg-purple-600 selection:text-white",
+                headerBorder: "border-purple-950", logoBg: "bg-gradient-to-br from-purple-500 to-indigo-600 text-white shadow-purple-500/20",
+                titleColor: "text-purple-400", subtitleColor: "text-purple-600", selectBg: "border-purple-950 text-purple-400",
+                tabsBg: "border-purple-950", tabActive: "bg-purple-600 text-white font-semibold", tabInactive: "text-purple-400 hover:text-purple-200",
+                backupBg: "border-purple-950", backupBtnBg: "bg-black hover:bg-zinc-900 text-purple-400 border-purple-950",
+                cardBg: "border-purple-950", glowBg: "bg-purple-600/10", labelColor: "text-purple-600",
+                tableThBg: "bg-black text-purple-400 border-purple-950", tableRowHover: "hover:bg-purple-950/20", tableCellBg: "bg-black",
+                inputBg: "bg-black border-purple-950 text-purple-100 focus:border-purple-500", autoInputBg: "bg-black border-purple-950 text-indigo-400",
+                modalBg: "border-purple-950", modalText: "text-purple-400", modalInputBg: "border-purple-950 text-purple-100 focus:border-purple-500",
+                modalCancelBg: "bg-black text-purple-400 border-purple-950", modalSaveBg: "bg-purple-600 text-white",
+                colors: { pure: "#a855f7", applied: "#c084fc", chemistry: "#9333ea", physics: "#7e22ce" },
+                gridColor: "rgba(88, 28, 135, 0.3)", tickColor: "#c084fc", scrollThumb: "#581c87"
+            },
+            white: {
+                textColor: "text-white", selectionBg: "selection:bg-white selection:text-black",
+                headerBorder: "border-zinc-800", logoBg: "bg-white text-black shadow-white/10",
+                titleColor: "text-white", subtitleColor: "text-zinc-400", selectBg: "border-zinc-800 text-white",
+                tabsBg: "border-zinc-800", tabActive: "bg-white text-black font-semibold", tabInactive: "text-zinc-400 hover:text-white",
+                backupBg: "border-zinc-800", backupBtnBg: "bg-black hover:bg-zinc-900 text-white border-zinc-800",
+                cardBg: "border-zinc-800", glowBg: "bg-white/10", labelColor: "text-zinc-400",
+                tableThBg: "bg-black text-white border-zinc-800", tableRowHover: "hover:bg-zinc-900/50", tableCellBg: "bg-black",
+                inputBg: "bg-black border-zinc-800 text-white focus:border-white", autoInputBg: "bg-black border-zinc-800 text-zinc-300",
+                modalBg: "border-zinc-800", modalText: "text-white", modalInputBg: "border-zinc-800 text-white focus:border-white",
+                modalCancelBg: "bg-black text-white border-zinc-800", modalSaveBg: "bg-white text-black",
+                colors: { pure: "#ffffff", applied: "#d4d4d8", chemistry: "#a1a1aa", physics: "#71717a" },
+                gridColor: "rgba(39, 39, 42, 0.4)", tickColor: "#a1a1aa", scrollThumb: "#27272a"
+            },
+            yellow: {
+                textColor: "text-yellow-100", selectionBg: "selection:bg-yellow-400 selection:text-black",
+                headerBorder: "border-yellow-950", logoBg: "bg-gradient-to-br from-yellow-400 to-amber-500 text-black shadow-yellow-500/20",
+                titleColor: "text-yellow-400", subtitleColor: "text-yellow-600", selectBg: "border-yellow-950 text-yellow-400",
+                tabsBg: "border-yellow-950", tabActive: "bg-yellow-400 text-black font-semibold", tabInactive: "text-yellow-400 hover:text-yellow-200",
+                backupBg: "border-yellow-950", backupBtnBg: "bg-black hover:bg-zinc-900 text-yellow-400 border-yellow-950",
+                cardBg: "border-yellow-950", glowBg: "bg-yellow-400/10", labelColor: "text-yellow-600",
+                tableThBg: "bg-black text-yellow-400 border-yellow-950", tableRowHover: "hover:bg-yellow-950/20", tableCellBg: "bg-black",
+                inputBg: "bg-black border-yellow-950 text-yellow-100 focus:border-yellow-400", autoInputBg: "bg-black border-yellow-950 text-amber-400",
+                modalBg: "border-yellow-950", modalText: "text-yellow-400", modalInputBg: "border-yellow-950 text-yellow-100 focus:border-yellow-400",
+                modalCancelBg: "bg-black text-yellow-400 border-yellow-950", modalSaveBg: "bg-yellow-400 text-black",
+                colors: { pure: "#facc15", applied: "#eab308", chemistry: "#fbbf24", physics: "#fde047" },
+                gridColor: "rgba(69, 54, 4, 0.4)", tickColor: "#eab308", scrollThumb: "#713f12"
+            }
+        };
+
+        let currentTheme = localStorage.getItem('tracker_theme');
+        if (!themes[currentTheme]) currentTheme = 'blue'; // first visit, or a saved theme that no longer exists
+
+        function changeTheme(themeName) {
+            currentTheme = themeName;
+            localStorage.setItem('tracker_theme', themeName);
+            applyTheme();
+            
+            Object.keys(overviewCharts).forEach(sub => {
+                if (overviewCharts[sub]) {
+                    overviewCharts[sub].destroy();
+                    overviewCharts[sub] = null;
+                }
+            });
+
+            if (detailChart) {
+                detailChart.destroy();
+                detailChart = null;
+            }
+
+            switchTab(currentTabKey);
+        }
+
+        function applyTheme() {
+            const t = themes[currentTheme];
+            document.getElementById('theme-select').value = currentTheme;
+            
+            document.getElementById('app-body').className = `bg-black ${t.textColor} ${t.selectionBg} min-h-screen pb-12 transition-colors duration-300`;
+            document.getElementById('app-header').className = `border-b ${t.headerBorder} bg-black/90 backdrop-blur sticky top-0 z-50 transition-colors duration-300`;
+            document.getElementById('logo-box').className = `h-9 w-9 sm:h-10 sm:w-10 rounded-xl flex items-center justify-center font-bold text-base sm:text-lg shadow-lg ${t.logoBg}`;
+            document.getElementById('header-title').className = `text-sm sm:text-base font-bold tracking-tight ${t.titleColor}`;
+            document.getElementById('header-subtitle').className = `text-[10px] sm:text-xs ${t.subtitleColor}`;
+            document.getElementById('theme-selector-wrapper').className = `flex items-center gap-1.5 p-1 rounded-xl border bg-black ${t.selectBg} transition-colors duration-300`;
+            document.getElementById('subject-tabs-wrapper').className = `flex p-1 rounded-xl border text-xs font-medium overflow-x-auto gap-1 no-scrollbar transition-colors duration-300 bg-black ${t.tabsBg}`;
+            document.getElementById('backup-actions-wrapper').className = `flex items-center gap-1.5 p-1 rounded-xl border bg-black transition-colors duration-300 ${t.backupBg}`;
+            document.getElementById('btn-export').className = `px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 border transition-colors ${t.backupBtnBg}`;
+            document.getElementById('btn-import').className = `px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 border transition-colors ${t.backupBtnBg}`;
+
+            document.getElementById('overview-card').className = `bg-black border p-5 sm:p-6 rounded-2xl relative overflow-hidden shadow-xl transition-colors duration-300 ${t.cardBg}`;
+            document.getElementById('overview-glow').className = `absolute -right-4 -bottom-4 w-24 h-24 sm:w-32 sm:h-32 rounded-full blur-2xl ${t.glowBg}`;
+            document.getElementById('overview-status-text').className = `text-xs font-semibold uppercase tracking-wider ${t.labelColor}`;
+            document.getElementById('overview-title').className = `text-lg sm:text-xl font-bold mt-1 ${t.titleColor}`;
+            document.getElementById('overview-desc').className = `text-xs sm:text-sm mt-1 ${t.subtitleColor}`;
+
+            document.querySelectorAll('.chart-container-card').forEach(el => el.className = `chart-container-card bg-black border rounded-2xl p-4 sm:p-6 shadow-xl transition-colors duration-300 ${t.cardBg}`);
+            document.querySelectorAll('.chart-title').forEach(el => el.className = `chart-title text-xs sm:text-sm font-bold flex items-center gap-2 ${t.titleColor}`);
+            document.querySelectorAll('.chart-link').forEach(el => el.className = `chart-link text-xs hover:underline ${t.titleColor}`);
+            document.querySelectorAll('.metric-card').forEach(el => el.className = `metric-card bg-black border p-4 sm:p-6 rounded-2xl shadow-lg transition-colors duration-300 ${t.cardBg}`);
+            document.querySelectorAll('.metric-label').forEach(el => el.className = `metric-label text-xs font-semibold uppercase tracking-wider ${t.labelColor}`);
+            
+            document.querySelector('.table-outer-card').className = `table-outer-card bg-black border rounded-2xl shadow-2xl overflow-hidden transition-colors duration-300 ${t.cardBg}`;
+            document.querySelector('.table-header-box').className = `table-header-box bg-black p-4 sm:p-6 border-b transition-colors duration-300 ${t.headerBorder}`;
+            
+            document.getElementById('modal-container').className = `bg-black border rounded-2xl p-5 sm:p-6 w-full max-w-md space-y-4 shadow-2xl transition-colors duration-300 ${t.modalBg}`;
+            document.getElementById('modal-title').className = `text-sm sm:text-base font-bold ${t.modalText}`;
+            document.getElementById('modal-textarea').className = `w-full border rounded-xl p-3 text-sm focus:outline-none bg-black ${t.modalInputBg}`;
+            document.getElementById('modal-btn-cancel').className = `px-3 sm:px-4 py-2 rounded-xl text-xs font-semibold border ${t.modalCancelBg}`;
+            document.getElementById('modal-btn-save').className = `px-3 sm:px-4 py-2 font-semibold rounded-xl text-xs ${t.modalSaveBg}`;
+
+            document.documentElement.style.setProperty('--sb-track', '#000000');
+            document.documentElement.style.setProperty('--sb-thumb', t.scrollThumb);
+        }
+
+        const configs = {
+            pure: { name: "Pure Mathematics", title: "Pure Mathematics Progress Sheet", columns: ["Paper No.", "11", "12", "13", "14", "15", "16", "17", "STR", "Essay (/750)", "Total", "Notes", "Action"], inputNames: ["Q11", "Q12", "Q13", "Q14", "Q15", "Q16", "Q17", "STR"], inputMaxes: [150, 150, 150, 150, 150, 150, 150, 250] },
+            applied: { name: "Applied Mathematics", title: "Applied Mathematics Progress Sheet", columns: ["Paper No.", "11", "12", "13", "14", "15", "16", "17", "STR", "Essay (/750)", "Total", "Notes", "Action"], inputNames: ["Q11", "Q12", "Q13", "Q14", "Q15", "Q16", "Q17", "STR"], inputMaxes: [150, 150, 150, 150, 150, 150, 150, 250] },
+            chemistry: { name: "Chemistry", title: "Chemistry Progress Sheet", columns: ["Paper No.", "STR1", "STR2", "STR3", "STR4", "EQ5", "EQ6", "EQ7", "EQ8", "EQ9", "EQ10", "MCQ", "STR(/20)", "Essay(/30)", "Total", "Notes", "Action"], inputNames: ["STR 01", "STR 02", "STR 03", "STR 04", "EQ 05", "EQ 06", "EQ 07", "EQ 08", "EQ 09", "EQ 10", "MCQ"], inputMaxes: [100, 100, 100, 100, 150, 150, 150, 150, 150, 150, 50] },
+            physics: { name: "Physics", title: "Physics Progress Sheet", columns: ["Paper No.", "05", "06", "07", "08", "09A", "09B", "10A", "10B", "MCQ", "STR(/80)", "Essay(/120)", "Total", "Notes", "Action"], inputNames: ["Q05", "Q06", "Q07", "Q08", "Q09A", "Q09B", "Q10A", "Q10B", "MCQ", "STR"], inputMaxes: [30, 30, 30, 30, 30, 30, 30, 30, 50, 80] }
+        };
+
+        let currentTabKey = 'overview';
+        let detailChart = null;
+        let breakdownChartsInstances = [];
+        let activeModalRow = null;
+        const overviewCharts = {};
+
+        function masterResetData() {
+            if (confirm("Are you sure you want to clear all tracking data across all subjects? This action cannot be undone.")) {
+                ['pure', 'applied', 'chemistry', 'physics'].forEach(sub => {
+                    localStorage.removeItem(`maths_tracker_${sub}`);
+                });
+                localStorage.removeItem('maths_tracker_sample');
+                localStorage.setItem('maths_tracker_cleared', '1');
+                updateSampleNote();
+                
+                if (detailChart) {
+                    detailChart.destroy();
+                    detailChart = null;
+                }
+                Object.keys(overviewCharts).forEach(sub => {
+                    if (overviewCharts[sub]) {
+                        overviewCharts[sub].destroy();
+                        overviewCharts[sub] = null;
+                    }
+                });
+                
+                switchTab(currentTabKey);
+                alert("All tracking data has been successfully reset.");
+            }
+        }
+
+        function switchTab(tabKey) {
+            currentTabKey = tabKey;
+            const t = themes[currentTheme];
+            ['overview', 'pure', 'applied', 'chemistry', 'physics'].forEach(k => {
+                const btn = document.getElementById(`btn-${k}`);
+                if (k === tabKey) {
+                    btn.className = `px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg transition-all shrink-0 shadow-sm ${t.tabActive}`;
+                } else {
+                    btn.className = `px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg transition-all shrink-0 ${t.tabInactive}`;
+                }
+            });
+
+            if (tabKey === 'overview') {
+                document.getElementById('view-overview').classList.remove('hidden');
+                document.getElementById('view-subject').classList.add('hidden');
+                renderOverviewDashboard();
+            } else {
+                document.getElementById('view-overview').classList.add('hidden');
+                document.getElementById('view-subject').classList.remove('hidden');
+                renderTable(tabKey);
+            }
+        }
+
+        function getSubjectData(subject) {
+            const savedData = JSON.parse(localStorage.getItem(`maths_tracker_${subject}`)) || {};
+            const labels = [];
+            const data = [];
+            const questionData = {};
+            
+            const inputCount = subject === 'chemistry' ? 11 : (subject === 'physics' ? 10 : 8);
+            for (let c = 0; c < inputCount; c++) { questionData[c] = []; }
+
+            let totalScoreSum = 0;
+            let completedCount = 0;
+            const recentTotals = [];
+
+            for (let i = 1; i <= 20; i++) {
+                const paperNo = savedData[`r${i}_paperNo`] || i;
+                const rowTotalVal = savedData[`r${i}_total`];
+                const rowTotal = (rowTotalVal !== undefined && rowTotalVal !== '') ? parseFloat(rowTotalVal) : 0;
+                
+                if (hasAnyInputForSubject(i, savedData)) {
+                    completedCount++;
+                    totalScoreSum += rowTotal;
+                    labels.push(`P${paperNo}`);
+                    data.push(rowTotal);
+                    recentTotals.push(rowTotal);
+
+                    for (let c = 0; c < inputCount; c++) {
+                        const val = savedData[`r${i}_c${c}`];
+                        questionData[c].push((val !== undefined && val !== '') ? parseFloat(val) : null);
+                    }
+                }
+            }
+            const avg = completedCount > 0 ? (totalScoreSum / completedCount) : 0;
+            return { labels, data, avg, completedCount, questionData };
+        }
+
+        function hasAnyInputForSubject(row, savedData) {
+            if(savedData[`r${row}_total`] !== undefined && savedData[`r${row}_total`] !== '') return true;
+            for(let c=0; c<15; c++) {
+                if(savedData[`r${row}_c${c}`] !== undefined && savedData[`r${row}_c${c}`] !== '' && savedData[`r${row}_c${c}`] !== '0') return true;
+            }
+            if(savedData[`r${row}_notes`] !== undefined && savedData[`r${row}_notes`] !== '') return true;
+            return false;
+        }
+
+        function renderOverviewDashboard() {
+            const t = themes[currentTheme];
+            ['pure', 'applied', 'chemistry', 'physics'].forEach(sub => {
+                const res = getSubjectData(sub);
+                const ctx = document.getElementById(`chart-${sub}`).getContext('2d');
+                const colorCode = t.colors[sub];
+                
+                const dot = document.getElementById(`dot-${sub}`);
+                if (dot) dot.style.backgroundColor = colorCode;
+
+                if (overviewCharts[sub]) {
+                    overviewCharts[sub].data.labels = res.labels.length ? res.labels : ['P1','P2','P3'];
+                    overviewCharts[sub].data.datasets[0].data = res.data.length ? res.data : [0,0,0];
+                    overviewCharts[sub].data.datasets[0].borderColor = colorCode;
+                    overviewCharts[sub].data.datasets[0].backgroundColor = colorCode + '15';
+                    overviewCharts[sub].options.scales.y.grid.color = t.gridColor;
+                    overviewCharts[sub].options.scales.y.ticks.color = t.tickColor;
+                    overviewCharts[sub].options.scales.x.ticks.color = t.tickColor;
+                    overviewCharts[sub].update();
+                } else {
+                    overviewCharts[sub] = new Chart(ctx, {
+                        type: 'line',
+                        data: {
+                            labels: res.labels.length ? res.labels : ['P1','P2','P3'],
+                            datasets: [{
+                                label: 'Total',
+                                data: res.data.length ? res.data : [0,0,0],
+                                borderColor: colorCode,
+                                backgroundColor: colorCode + '15',
+                                borderWidth: 2,
+                                tension: 0.3,
+                                fill: true,
+                                pointRadius: 3
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            scales: {
+                                y: { min: 0, max: 100, grid: { color: t.gridColor }, ticks: { color: t.tickColor, font: { size: 9 } } },
+                                x: { grid: { display: false }, ticks: { color: t.tickColor, font: { size: 9 }, maxTicksLimit: 8 } }
+                            },
+                            plugins: { legend: { display: false } }
+                        }
+                    });
+                }
+            });
+        }
+
+        function renderTable(subject) {
+            const config = configs[subject];
+            const t = themes[currentTheme];
+            document.getElementById('metric-subject').innerText = config.name;
+            document.getElementById('table-title').innerText = config.title;
+
+            const savedData = JSON.parse(localStorage.getItem(`maths_tracker_${subject}`)) || {};
+            let html = `<table class="w-full text-left border-collapse min-w-[750px]"><thead><tr class="${t.tableThBg} text-xs uppercase tracking-wider border-b sticky top-0 z-20 shadow-md">`;
+            
+            config.columns.forEach((col, idx) => {
+                const align = idx === 0 
+                    ? `p-3 text-center ${t.tableThBg} sticky left-0 z-30 border-r w-20` 
+                    : (idx === config.columns.length - 3 ? `p-3 text-center font-bold ${t.tableThBg}` : `p-3 text-center ${t.tableThBg}`);
+                html += `<th class="${align}">${col}</th>`;
+            });
+            html += `</tr></thead><tbody class="divide-y text-xs sm:text-sm" style="border-color: rgba(150,150,150,0.15)">`;
+
+            for (let i = 1; i <= 20; i++) {
+                html += `<tr class="${t.tableRowHover}">`;
+                const paperNoVal = savedData[`r${i}_paperNo`] !== undefined ? savedData[`r${i}_paperNo`] : '';
+                
+                html += `<td class="p-2 text-center sticky left-0 z-10 ${t.tableCellBg} border-r">
+                    <input type="text" data-paper="${i}" value="${paperNoVal}" oninput="savePaperNo(${i}, this)" class="w-14 ${t.inputBg} rounded px-1 py-1.5 text-center font-bold focus:outline-none" placeholder="No">
+                </td>`;
+                
+                const inputKeys = config.columns.slice(1, -3);
+                inputKeys.forEach((colName, cIdx) => {
+                    const isAuto = (subject === 'pure' && cIdx === 8) || (subject === 'applied' && cIdx === 8) || (subject === 'chemistry' && (cIdx === 11 || cIdx === 12)) || (subject === 'physics' && cIdx === 11);
+                    let maxLimit = 9999;
+                    if (subject === 'pure' || subject === 'applied') { maxLimit = cIdx === 7 ? 250 : 150; }
+                    else if (subject === 'chemistry') { maxLimit = cIdx <= 3 ? 100 : (cIdx === 10 ? 50 : 150); }
+                    else if (subject === 'physics') { maxLimit = cIdx === 8 ? 50 : (cIdx === 9 ? 80 : 30); }
+
+                    if (isAuto) {
+                        const autoVal = savedData[`r${i}_c${cIdx}`] !== undefined ? savedData[`r${i}_c${cIdx}`] : '';
+                        html += `<td class="p-2 text-center"><input type="text" readonly data-row="${i}" data-col="${cIdx}" data-auto="true" value="${autoVal}" class="w-14 ${t.autoInputBg} border rounded px-1 py-1.5 text-center font-semibold" placeholder="-"></td>`;
+                    } else {
+                        const val = savedData[`r${i}_c${cIdx}`] !== undefined ? savedData[`r${i}_c${cIdx}`] : '';
+                        html += `<td class="p-2 text-center"><input type="number" step="any" max="${maxLimit}" min="0" data-row="${i}" data-col="${cIdx}" data-max="${maxLimit}" value="${val}" oninput="validateAndCalculate(${i}, this)" class="w-14 ${t.inputBg} border rounded px-1 py-1.5 text-center focus:outline-none" placeholder="0"></td>`;
+                    }
+                });
+
+                const rowTotal = savedData[`r${i}_total`] !== undefined ? savedData[`r${i}_total`] : '';
+                html += `<td class="p-3 text-center font-bold" id="total_r${i}">${rowTotal !== '' ? rowTotal : '0'}</td>`;
+                
+                const hasNotes = savedData[`r${i}_notes`] !== undefined && savedData[`r${i}_notes`] !== '';
+                html += `<td class="p-3 text-center"><button onclick="openNotesModal(${i})" id="notes_btn_${i}" class="px-2.5 py-1.5 rounded text-xs border ${hasNotes ? 'bg-opacity-25 font-semibold' : 'opacity-80'}">${hasNotes ? 'Edit' : 'Note'}</button></td>`;
+                html += `<td class="p-3 text-center"><button onclick="clearRow(${i})" class="px-2.5 py-1.5 bg-rose-500/10 text-rose-400 border border-rose-500/20 rounded text-xs">Clr</button></td>`;
+                html += `</tr>`;
+            }
+            html += `</tbody></table>`;
+            document.getElementById('table-wrapper').innerHTML = html;
+            updateMetricsAndChart();
+        }
+
+        function openNotesModal(row) {
+            activeModalRow = row;
+            const savedData = JSON.parse(localStorage.getItem(`maths_tracker_${currentTabKey}`)) || {};
+            document.getElementById('modal-title').innerText = `Paper ${savedData[`r${row}_paperNo`] || row} Notes`;
+            document.getElementById('modal-textarea').value = savedData[`r${row}_notes`] || '';
+            document.getElementById('notes-modal').classList.remove('hidden');
+        }
+
+        function closeNotesModal() { document.getElementById('notes-modal').classList.add('hidden'); activeModalRow = null; }
+
+        function saveModalNotes() {
+            if (activeModalRow !== null) {
+                const notesText = document.getElementById('modal-textarea').value;
+                const savedData = JSON.parse(localStorage.getItem(`maths_tracker_${currentTabKey}`)) || {};
+                if (notesText.trim() !== '') savedData[`r${activeModalRow}_notes`] = notesText;
+                else delete savedData[`r${activeModalRow}_notes`];
+                localStorage.setItem(`maths_tracker_${currentTabKey}`, JSON.stringify(savedData));
+                renderTable(currentTabKey);
+            }
+            closeNotesModal();
+        }
+
+        function savePaperNo(row, input) {
+            const savedData = JSON.parse(localStorage.getItem(`maths_tracker_${currentTabKey}`)) || {};
+            savedData[`r${row}_paperNo`] = input.value;
+            localStorage.setItem(`maths_tracker_${currentTabKey}`, JSON.stringify(savedData));
+            updateMetricsAndChart();
+        }
+
+        function validateAndCalculate(row, input) {
+            const max = parseFloat(input.getAttribute('data-max'));
+            let val = parseFloat(input.value);
+            if (!isNaN(val) && (val > max || val < 0)) input.value = 0;
+            calculateRow(row);
+        }
+
+        function clearRow(row) {
+            localStorage.setItem('maths_tracker_cleared', '1');
+            const savedData = JSON.parse(localStorage.getItem(`maths_tracker_${currentTabKey}`)) || {};
+            Object.keys(savedData).forEach(k => { if (k.startsWith(`r${row}_`)) delete savedData[k]; });
+            localStorage.setItem(`maths_tracker_${currentTabKey}`, JSON.stringify(savedData));
+            renderTable(currentTabKey);
+        }
+
+        function calculateRow(row) {
+            const allInputs = document.querySelectorAll(`input[data-row="${row}"]:not([data-auto="true"])`);
+            const rowData = {};
+            let hasAnyValue = false;
+            const savedData = JSON.parse(localStorage.getItem(`maths_tracker_${currentTabKey}`)) || {};
+            if (savedData[`r${row}_paperNo`]) rowData[`r${row}_paperNo`] = savedData[`r${row}_paperNo`];
+            if (savedData[`r${row}_notes`]) rowData[`r${row}_notes`] = savedData[`r${row}_notes`];
+
+            allInputs.forEach(inp => {
+                if (inp.value !== '') hasAnyValue = true;
+                rowData[`r${row}_c${inp.getAttribute('data-col')}`] = inp.value;
+            });
+
+            let finalTotal = 0;
+            if (hasAnyValue) {
+                if (currentTabKey === 'pure' || currentTabKey === 'applied') {
+                    let essaySum = 0, strVal = 0;
+                    allInputs.forEach(inp => {
+                        const val = parseFloat(inp.value) || 0;
+                        const idx = parseInt(inp.getAttribute('data-col'));
+                        if (idx <= 6) essaySum += val; else if (idx === 7) strVal += val;
+                    });
+                    const essayInput = document.querySelector(`input[data-row="${row}"][data-col="8"]`);
+                    if (essayInput) essayInput.value = essaySum;
+                    rowData[`r${row}_c8`] = essaySum;
+                    finalTotal = (essaySum + strVal) / 10;
+                } else if (currentTabKey === 'chemistry') {
+                    let strSum = 0, essaySum = 0, mcqVal = 0;
+                    allInputs.forEach(inp => {
+                        const val = parseFloat(inp.value) || 0;
+                        const idx = parseInt(inp.getAttribute('data-col'));
+                        if (idx <= 3) strSum += val; else if (idx <= 9) essaySum += val; else if (idx === 10) mcqVal += val;
+                    });
+                    const str20 = strSum / 20, essay30 = essaySum / 20;
+                    document.querySelector(`input[data-row="${row}"][data-col="11"]`).value = str20.toFixed(1);
+                    document.querySelector(`input[data-row="${row}"][data-col="12"]`).value = essay30.toFixed(1);
+                    rowData[`r${row}_c11`] = str20.toFixed(1);
+                    rowData[`r${row}_c12`] = essay30.toFixed(1);
+                    finalTotal = mcqVal + str20 + essay30;
+                } else if (currentTabKey === 'physics') {
+                    let essaySum = 0, mcqVal = 0, strVal = 0;
+                    allInputs.forEach(inp => {
+                        const val = parseFloat(inp.value) || 0;
+                        const idx = parseInt(inp.getAttribute('data-col'));
+                        if (idx <= 7) essaySum += val; else if (idx === 8) mcqVal += val; else if (idx === 9) strVal += val;
+                    });
+                    document.querySelector(`input[data-row="${row}"][data-col="10"]`).value = essaySum;
+                    rowData[`r${row}_c10`] = essaySum;
+                    finalTotal = mcqVal + ((strVal + essaySum) / 4);
+                }
+            } else {
+                document.querySelectorAll(`input[data-row="${row}"][data-auto="true"]`).forEach(inp => inp.value = '');
+            }
+
+            const displayTotal = hasAnyValue ? (finalTotal % 1 !== 0 ? finalTotal.toFixed(1) : finalTotal) : '';
+            document.getElementById(`total_r${row}`).innerText = displayTotal !== '' ? displayTotal : '0';
+            rowData[`r${row}_total`] = displayTotal;
+
+            localStorage.setItem(`maths_tracker_${currentTabKey}`, JSON.stringify({ ...savedData, ...rowData }));
+            updateMetricsAndChart();
+        }
+
+        function updateMetricsAndChart() {
+            const res = getSubjectData(currentTabKey);
+            document.getElementById('metric-avg-score').innerText = (res.avg % 1 !== 0 ? res.avg.toFixed(1) : res.avg) + ' / 100';
+            document.getElementById('metric-completed-papers').innerText = `${res.completedCount} / 20`;
+
+            updateDetailChart(res.labels, res.data);
+            updateBreakdownCharts(res.labels, res.questionData);
+        }
+
+        function updateDetailChart(labels, data) {
+            const ctx = document.getElementById('growthChart').getContext('2d');
+            const t = themes[currentTheme];
+            const colorCode = t.colors[currentTabKey];
+            if (detailChart) {
+                detailChart.data.labels = labels.length ? labels : ['P1','P2','P3'];
+                detailChart.data.datasets[0].data = data.length ? data : [0,0,0];
+                detailChart.data.datasets[0].borderColor = colorCode;
+                detailChart.data.datasets[0].backgroundColor = colorCode + '15';
+                detailChart.options.scales.y.grid.color = t.gridColor;
+                detailChart.options.scales.y.ticks.color = t.tickColor;
+                detailChart.options.scales.x.ticks.color = t.tickColor;
+                detailChart.update();
+                return;
+            }
+            detailChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels.length ? labels : ['P1','P2','P3'],
+                    datasets: [{
+                        label: 'Paper Total',
+                        data: data.length ? data : [0,0,0],
+                        borderColor: colorCode,
+                        backgroundColor: colorCode + '15',
+                        borderWidth: 2.5,
+                        tension: 0.35,
+                        fill: true,
+                        pointRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { min: 0, max: 100, grid: { color: t.gridColor }, ticks: { color: t.tickColor, font: { size: 10 } } },
+                        x: { grid: { display: false }, ticks: { color: t.tickColor, font: { size: 10 }, maxTicksLimit: 10 } }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        function updateBreakdownCharts(labels, questionData) {
+            const gridContainer = document.getElementById('breakdown-charts-grid');
+            gridContainer.innerHTML = '';
+            breakdownChartsInstances.forEach(ch => ch.destroy());
+            breakdownChartsInstances = [];
+
+            const config = configs[currentTabKey];
+            const t = themes[currentTheme];
+            const chartLabels = labels.length ? labels : ['P1', 'P2', 'P3'];
+
+            config.inputNames.forEach((qName, idx) => {
+                const qDataset = questionData[idx] && questionData[idx].length ? questionData[idx] : [0, 0, 0];
+                const maxVal = config.inputMaxes[idx] || 100;
+                
+                const wrapper = document.createElement('div');
+                wrapper.className = `bg-black border rounded-xl p-4 transition-colors duration-300 ${t.cardBg}`;
+                wrapper.innerHTML = `<h4 class="text-xs font-bold mb-2 ${t.titleColor}">${qName} Trend (Max: ${maxVal})</h4><div class="h-40 w-full"><canvas id="breakdown_chart_${idx}"></canvas></div>`;
+                gridContainer.appendChild(wrapper);
+
+                const colorCode = t.colors[currentTabKey];
+                const ch = new Chart(document.getElementById(`breakdown_chart_${idx}`).getContext('2d'), {
+                    type: 'line',
+                    data: {
+                        labels: chartLabels,
+                        datasets: [{ data: qDataset, borderColor: colorCode, backgroundColor: colorCode + '15', borderWidth: 2, tension: 0.3, fill: true, pointRadius: 3, spanGaps: true }]
+                    },
+                    options: {
+                        responsive: true, maintainAspectRatio: false,
+                        scales: {
+                            y: { min: 0, max: maxVal, grid: { color: t.gridColor }, ticks: { color: t.tickColor, font: { size: 9 } } },
+                            x: { grid: { display: false }, ticks: { color: t.tickColor, font: { size: 9 }, maxTicksLimit: 8 } }
+                        },
+                        plugins: { legend: { display: false } }
+                    }
+                });
+                breakdownChartsInstances.push(ch);
+            });
+        }
+
+        function exportBackup() {
+            const backupData = {};
+            ['pure', 'applied', 'chemistry', 'physics'].forEach(sub => {
+                backupData[sub] = JSON.parse(localStorage.getItem(`maths_tracker_${sub}`)) || {};
+            });
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(backupData, null, 2));
+            const downloadAnchor = document.createElement('a');
+            downloadAnchor.setAttribute("href", dataStr);
+            downloadAnchor.setAttribute("download", `academic_tracker_backup_${new Date().toISOString().slice(0, 10)}.json`);
+            document.body.appendChild(downloadAnchor);
+            downloadAnchor.click();
+            downloadAnchor.remove();
+        }
+
+        function importBackup(event) {
+            const reader = new FileReader();
+            if (event.target.files[0]) {
+                reader.readAsText(event.target.files[0], "UTF-8");
+                reader.onload = function(e) {
+                    try {
+                        const data = JSON.parse(e.target.result);
+                        ['pure', 'applied', 'chemistry', 'physics'].forEach(sub => {
+                            if (data[sub]) localStorage.setItem(`maths_tracker_${sub}`, JSON.stringify(data[sub]));
+                        });
+                        localStorage.removeItem('maths_tracker_sample');
+                        updateSampleNote();
+                        alert("Backup imported successfully!");
+                        switchTab(currentTabKey);
+                    } catch (err) { alert("Invalid backup file format."); }
+                };
+            }
+        }
+
+        // ---- First visit: carry over marks saved by the old version, otherwise add sample data ----
+        function buildSampleData(subject) {
+            const data = {};
+            const notes = { 1: 'Sample note: revise weak topics.', 6: 'Sample note: better time management.', 12: 'Sample note: strongest paper so far.' };
+            const trend = [0.46, 0.51, 0.49, 0.57, 0.61, 0.59, 0.66, 0.70, 0.68, 0.75, 0.80, 0.84];
+            const offset = { pure: 0.02, applied: -0.02, chemistry: -0.03, physics: -0.01 }[subject];
+
+            trend.forEach((level, p) => {
+                const i = p + 1;
+                const mark = (max, q) => Math.round(max * Math.min(0.96, level + offset + (((p * 7 + q * 5) % 11) - 5) / 100));
+                const set = (col, value) => data[`r${i}_c${col}`] = String(value);
+                let total;
+                data[`r${i}_paperNo`] = String(i);
+
+                if (subject === 'pure' || subject === 'applied') {
+                    // 5 of the 7 essay questions per paper (out of 750)
+                    let essay = 0;
+                    [0, 1, 2, 3, 4].forEach(k => { const c = (p + k) % 7; const v = mark(150, c); set(c, v); essay += v; });
+                    const str = mark(250, 7);
+                    set(7, str); set(8, essay);
+                    total = (essay + str) / 10;
+                } else if (subject === 'physics') {
+                    let essay = 0;
+                    const chosen = p % 2 === 0 ? [0, 2, 4, 6] : [1, 3, 5, 7];
+                    chosen.forEach(c => { const v = mark(30, c); set(c, v); essay += v; });
+                    const mcq = mark(50, 8), str = mark(80, 9);
+                    set(8, mcq); set(9, str); set(10, essay);
+                    total = mcq + (str + essay) / 4;
+                } else {
+                    let str = 0, essay = 0;
+                    for (let c = 0; c < 4; c++) { const v = mark(100, c); set(c, v); str += v; }
+                    [0, 1, 2, 3].forEach(k => { const c = 4 + ((p + k) % 6); const v = mark(150, c); set(c, v); essay += v; });
+                    const mcq = mark(50, 10);
+                    set(10, mcq);
+                    set(11, (str / 20).toFixed(1));
+                    set(12, (essay / 20).toFixed(1));
+                    total = mcq + str / 20 + essay / 20;
+                }
+
+                data[`r${i}_total`] = total % 1 !== 0 ? total.toFixed(1) : String(total);
+                if (notes[i]) data[`r${i}_notes`] = notes[i];
+            });
+            return data;
+        }
+
+        const SUBJECTS = ['pure', 'applied', 'chemistry', 'physics'];
+        const isEmpty = () => SUBJECTS.every(sub => getSubjectData(sub).completedCount === 0);
+
+        // True only if a saved record holds marks or notes, not just blanks
+        function hasMarks(json) {
+            return Object.entries(JSON.parse(json || '{}')).some(([k, v]) => !k.endsWith('_paperNo') && v !== '' && v !== '0');
+        }
+
+        function fillSampleData() {
+            SUBJECTS.forEach(sub => localStorage.setItem(`maths_tracker_${sub}`, JSON.stringify(buildSampleData(sub))));
+            localStorage.setItem('maths_tracker_sample', '1');
+        }
+
+        function initData() {
+            if (!localStorage.getItem('maths_tracker_seeded')) {
+                // tracker_sample marks the Biology tracker's sample data, which must not be copied
+                const biologySample = localStorage.getItem('tracker_sample') === '1';
+                SUBJECTS.forEach(sub => {
+                    const old = localStorage.getItem(`tracker_${sub}`);
+                    if (hasMarks(old) && !(biologySample && (sub === 'chemistry' || sub === 'physics'))) {
+                        localStorage.setItem(`maths_tracker_${sub}`, old);
+                    }
+                });
+                localStorage.setItem('maths_tracker_seeded', '1');
+            }
+            if (!localStorage.getItem('maths_tracker_cleared') && isEmpty()) fillSampleData();
+        }
+
+        function loadSampleData() {
+            localStorage.removeItem('maths_tracker_cleared');
+            if (isEmpty()) fillSampleData();
+            location.reload();
+        }
+
+        function updateSampleNote() {
+            document.getElementById('sample-note').classList.toggle('hidden', localStorage.getItem('maths_tracker_sample') !== '1');
+            document.getElementById('load-sample').classList.toggle('hidden', !isEmpty());
+        }
+
+        // Initialize application theme and tab
+        initData();
+        updateSampleNote();
+        applyTheme();
+        switchTab('overview');
+    </script>
+</body>
+</html>
